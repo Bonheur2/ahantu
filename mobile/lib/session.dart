@@ -26,6 +26,10 @@ class AppSession extends ChangeNotifier {
     tracker = Tracker(this);
     chat = ChatController(this);
     plans = PlanController();
+    plans.pushDone = (id, done) async {
+      final t = deviceToken;
+      if (t != null) await api.setTaskDone(t, id, done);
+    };
   }
 
   late final Tracker tracker;

@@ -35,6 +35,15 @@ class _ChatScreenState extends State<ChatScreen> {
     chat.send(t);
   }
 
+  bool _sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
+
+  String _dayLabel(DateTime d) {
+    final now = DateTime.now();
+    if (_sameDay(d, now)) return 'Today';
+    if (_sameDay(d, now.subtract(const Duration(days: 1)))) return 'Yesterday';
+    return '${d.day}/${d.month}/${d.year}';
+  }
+
   String _hm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
   @override
@@ -46,7 +55,14 @@ class _ChatScreenState extends State<ChatScreen> {
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
           decoration: const BoxDecoration(color: Colors.white, border: Border(bottom: BorderSide(color: C.line))),
-          child: const Text('Chat with admin', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+          child: Row(children: [
+            const CircleAvatar(radius: 18, backgroundColor: C.dark, child: Icon(LucideIcons.shieldCheck, size: 18, color: C.yellow)),
+            const SizedBox(width: 12),
+            const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Admin', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              Text('Messages are saved on this phone', style: TextStyle(fontSize: 11, color: C.muted)),
+            ]),
+          ]),
         ),
         Expanded(
           child: ListenableBuilder(
@@ -57,7 +73,13 @@ class _ChatScreenState extends State<ChatScreen> {
                 _toBottom();
               }
               if (chat.messages.isEmpty) {
-                return const Center(child: Text('No messages yet.\nSay hello to the admin.', textAlign: TextAlign.center, style: TextStyle(color: C.muted)));
+                return const Center(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(LucideIcons.messagesSquare, size: 40, color: C.muted),
+                    SizedBox(height: 12),
+                    Text('No messages yet.\nSay hello to the admin.', textAlign: TextAlign.center, style: TextStyle(color: C.muted, height: 1.4)),
+                  ]),
+                );
               }
               return ListView.builder(
                 controller: _scroll,
@@ -65,11 +87,14 @@ class _ChatScreenState extends State<ChatScreen> {
                 itemCount: chat.messages.length,
                 itemBuilder: (_, i) {
                   final m = chat.messages[i];
-                  return Align(
+                  final prev = i > 0 ? chat.messages[i - 1] : null;
+                  final newDay = prev == null || !_sameDay(prev.at, m.at);
+                  final grouped = !newDay && prev.fromMe == m.fromMe;
+                  final bubble = Align(
                     alignment: m.fromMe ? Alignment.centerRight : Alignment.centerLeft,
                     child: Container(
                       constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
-                      margin: const EdgeInsets.only(bottom: 8),
+                      margin: EdgeInsets.only(top: grouped ? 3 : 10),
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       decoration: BoxDecoration(
                         color: m.fromMe ? C.yellow : Colors.white,
@@ -94,6 +119,18 @@ class _ChatScreenState extends State<ChatScreen> {
                       ]),
                     ),
                   );
+                  if (!newDay) return bubble;
+                  return Column(children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6, bottom: 4),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                        decoration: BoxDecoration(color: C.line, borderRadius: BorderRadius.circular(10)),
+                        child: Text(_dayLabel(m.at), style: const TextStyle(fontSize: 11, color: C.body, fontWeight: FontWeight.w500)),
+                      ),
+                    ),
+                    bubble,
+                  ]);
                 },
               );
             },
@@ -110,7 +147,16 @@ class _ChatScreenState extends State<ChatScreen> {
                 maxLines: 4,
                 maxLength: 2000,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(hintText: 'Message', counterText: '', isDense: true),
+                decoration: InputDecoration(
+                  hintText: 'Message',
+                  counterText: '',
+                  isDense: true,
+                  fillColor: C.bg,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: const BorderSide(color: C.orange)),
+                ),
               ),
             ),
             const SizedBox(width: 8),
@@ -118,7 +164,7 @@ class _ChatScreenState extends State<ChatScreen> {
               width: 48,
               height: 48,
               child: FilledButton(
-                style: FilledButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(48, 48)),
+                style: FilledButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(48, 48), shape: const CircleBorder()),
                 onPressed: () => _send(chat),
                 child: const Icon(LucideIcons.send, size: 20),
               ),

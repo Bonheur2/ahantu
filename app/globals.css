@@ -389,3 +389,16 @@ body, button, input, select, textarea { font-family:var(--font-poppins), Poppins
 .chat-form .s-input { flex:1; margin:0; border-radius:999px; padding-inline:16px; }
 .chat-form .btn { border-radius:999px; }
 .chat-day { align-self:center; font-size:11px; font-weight:600; color:#667085; background:#e9edf5; border-radius:999px; padding:3px 12px; margin:6px 0 2px; }
+
+/* Assigned tasks */
+.task-form { display:flex; flex-direction:column; gap:10px; padding:6px 22px 16px; }
+.task-form .s-input { margin:0; }
+.task-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.task-check { display:flex; align-items:center; gap:8px; font-size:13px; color:#475467; }
+.task-list { padding:0 22px 18px; display:flex; flex-direction:column; gap:8px; }
+.task-item { display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid #e9edf5; border-radius:12px; }
+.task-item > div { flex:1; min-width:0; }
+.task-item strong { display:block; font-size:14px; overflow-wrap:anywhere; }
+.task-item small { color:#8a94a7; font-size:12px; }
+.task-del { border:0; background:none; color:#98a1b3; cursor:pointer; padding:4px; }
+.task-del:hover { color:#d92d3f; }

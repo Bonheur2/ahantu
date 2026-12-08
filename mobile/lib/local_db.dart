@@ -10,9 +10,10 @@ class LocalDb {
 
   Future<Database> get db async => _db ??= await openDatabase(
         p.join(await getDatabasesPath(), 'ahantu.db'),
-        version: 2,
+        version: 3,
         onUpgrade: (d, from, _) async {
           if (from < 2) await _createPlans(d);
+          if (from < 3) await d.execute('alter table plans add column server_id integer');
         },
         onCreate: (d, _) async {
           await _createPlans(d);
@@ -42,7 +43,8 @@ class LocalDb {
       done integer not null default 0,
       time_min integer,
       remind integer not null default 0,
-      created_at integer not null
+      created_at integer not null,
+      server_id integer
     )''');
 
   // ---- daily plan / calendar / reminders ----
@@ -54,6 +56,20 @@ class LocalDb {
         'title': title,
         'time_min': timeMin,
         'remind': remind ? 1 : 0,
+        'created_at': DateTime.now().millisecondsSinceEpoch,
+      });
+
+  Future<bool> hasServerPlan(int serverId) async =>
+      (await (await db).query('plans', columns: ['id'], where: 'server_id = ?', whereArgs: [serverId])).isNotEmpty;
+
+  Future<int> addServerPlan(int serverId, String date, String title, int? timeMin, bool remind, bool done) async =>
+      (await db).insert('plans', {
+        'date': date,
+        'title': title,
+        'time_min': timeMin,
+        'remind': remind ? 1 : 0,
+        'done': done ? 1 : 0,
+        'server_id': serverId,
         'created_at': DateTime.now().millisecondsSinceEpoch,
       });
 

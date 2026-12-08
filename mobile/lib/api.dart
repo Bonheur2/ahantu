@@ -108,6 +108,14 @@ class ApiClient {
     }
   }
 
+  Future<List<Map<String, dynamic>>> fetchTasks(String deviceToken, int after) async {
+    final data = await _request('GET', '/api/device/$deviceToken/tasks?after=$after');
+    return [for (final t in (data['tasks'] as List)) t as Map<String, dynamic>];
+  }
+
+  Future<void> setTaskDone(String deviceToken, int taskId, bool done) =>
+      _request('PATCH', '/api/device/$deviceToken/tasks', body: {'id': taskId, 'done': done});
+
   Future<List<ServerMessage>> fetchMessages(String deviceToken, int after) async {
     try {
       final data = await _request('GET', '/api/device/$deviceToken/messages?after=$after');

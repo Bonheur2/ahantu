@@ -94,6 +94,11 @@ class ChatController extends ChangeNotifier {
       for (final m in fresh) {
         await _db.addServerMessage(m.id, m.sender, m.body, m.at);
       }
+      try {
+        await session.plans.pullFromAdmin(session.api, token);
+      } on ApiException catch (e) {
+        if (e.status == 410) throw ApiGone();
+      }
       await _reload();
       if (open) setOpen(true);
       notifyListeners();

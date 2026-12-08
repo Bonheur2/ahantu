@@ -16,7 +16,7 @@ class Reminders {
     if (_ready) return;
     tzdata.initializeTimeZones();
     await _plugin.initialize(
-      settings: const InitializationSettings(
+      const InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
         iOS: DarwinInitializationSettings(requestAlertPermission: false, requestBadgePermission: false, requestSoundPermission: false),
       ),
@@ -34,16 +34,16 @@ class Reminders {
 
   Future<void> schedule(PlanItem p) async {
     await init();
-    await _plugin.cancel(id: p.id);
+    await _plugin.cancel(p.id);
     final at = p.reminderAt;
     if (at == null || p.done || at.isBefore(DateTime.now())) return;
     await _plugin.zonedSchedule(
-      id: p.id,
-      title: 'Reminder',
-      body: p.title,
+      p.id,
+      'Reminder',
+      p.title,
       // An absolute instant, so no device time-zone lookup is needed.
-      scheduledDate: tz.TZDateTime.from(at, tz.UTC),
-      notificationDetails: const NotificationDetails(
+      tz.TZDateTime.from(at, tz.UTC),
+      const NotificationDetails(
         android: AndroidNotificationDetails('reminders', 'Reminders', channelDescription: 'Plan reminders', importance: Importance.high, priority: Priority.high),
         iOS: DarwinNotificationDetails(),
       ),
@@ -53,6 +53,6 @@ class Reminders {
 
   Future<void> cancel(int id) async {
     await init();
-    await _plugin.cancel(id: id);
+    await _plugin.cancel(id);
   }
 }

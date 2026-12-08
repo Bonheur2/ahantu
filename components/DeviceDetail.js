@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
 import DeviceChat from "./DeviceChat";
+import DeviceTasks from "./DeviceTasks";
 import LiveMap from "./LiveMap";
 import PairingCode from "./PairingCode";
 
@@ -107,6 +108,8 @@ export default function DeviceDetail({ device, baseUrl, mapsKey }) {
 
         <div className="d-col">
           <DeviceChat deviceId={device.id} disabled={!device.claimed} />
+
+          <DeviceTasks deviceId={device.id} disabled={!device.claimed} />
 
           <section className="s-card">
             <div className="s-head"><div className="s-icon"><KeyRound size={20} /></div><div><h2>Pairing</h2><p>{device.claimed ? "This device is paired." : "Enter this code in the app."}</p></div></div>

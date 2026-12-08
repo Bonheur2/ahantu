@@ -138,6 +138,14 @@ class PlanTile extends StatelessWidget {
                   style: TextStyle(fontSize: 15, color: item.done ? C.muted : C.ink, decoration: item.done ? TextDecoration.lineThrough : null),
                 ),
               ),
+              if (item.serverId != null) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(color: C.blueBg, borderRadius: BorderRadius.circular(8)),
+                  child: const Text('From admin', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: C.blue)),
+                ),
+              ],
               if (item.time != null) ...[
                 const SizedBox(width: 8),
                 Container(

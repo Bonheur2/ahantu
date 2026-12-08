@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'api.dart';
 import 'local_db.dart';
 import 'reminders.dart';
 
@@ -8,7 +9,8 @@ DateTime parseKey(String k) => DateTime.parse(k);
 DateTime dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
 class PlanItem {
-  PlanItem({required this.id, required this.date, required this.title, required this.done, this.timeMin, required this.remind});
+  PlanItem({required this.id, required this.date, required this.title, required this.done, this.timeMin, required this.remind, this.serverId});
+  final int? serverId; // set when the admin assigned this task
   final int id;
   final String date;
   final String title;
@@ -29,6 +31,8 @@ class PlanItem {
 class PlanController extends ChangeNotifier {
   final _db = LocalDb.instance;
   List<PlanItem> all = [];
+  int _lastServerTask = 0;
+  Future<void> Function(int serverId, bool done)? pushDone;
 
   Future<void> load() async {
     final rows = await _db.plans();
@@ -41,9 +45,27 @@ class PlanController extends ChangeNotifier {
           done: (r['done'] as int) == 1,
           timeMin: r['time_min'] as int?,
           remind: (r['remind'] as int) == 1,
+          serverId: r['server_id'] as int?,
         ),
     ];
+    _lastServerTask = all.fold(0, (a, p) => (p.serverId ?? 0) > a ? p.serverId! : a);
     notifyListeners();
+  }
+
+  /// Consecutive days (ending today, or yesterday if today is not finished yet) with every task done.
+  int get streak {
+    var d = dayOnly(DateTime.now());
+    bool ok(DateTime x) {
+      final items = forDate(x);
+      return items.isNotEmpty && items.every((p) => p.done);
+    }
+    if (!ok(d)) d = d.subtract(const Duration(days: 1));
+    var n = 0;
+    while (ok(d)) {
+      n++;
+      d = d.subtract(const Duration(days: 1));
+    }
+    return n;
   }
 
   List<PlanItem> forDate(DateTime d) => all.where((p) => p.date == dateKey(d)).toList();
@@ -68,6 +90,7 @@ class PlanController extends ChangeNotifier {
 
   Future<void> toggle(PlanItem p) async {
     await _db.setPlanDone(p.id, !p.done);
+    if (p.serverId != null) pushDone?.call(p.serverId!, !p.done).catchError((_) {});
     await load();
     await Reminders.instance.schedule(all.firstWhere((x) => x.id == p.id));
   }
@@ -89,6 +112,24 @@ class PlanController extends ChangeNotifier {
       await Reminders.instance.schedule(all.firstWhere((x) => x.id == p.id));
     }
     return open.length;
+  }
+
+  /// Pulls tasks the admin assigned and adds them to the plan (each one only once).
+  Future<void> pullFromAdmin(ApiClient api, String token) async {
+    final fresh = await api.fetchTasks(token, _lastServerTask);
+    var changed = false;
+    for (final t in fresh) {
+      final id = (t['id'] as num).toInt();
+      if (id > _lastServerTask) _lastServerTask = id;
+      if (await _db.hasServerPlan(id)) continue;
+      final time = t['time'] as String?;
+      final min = time == null ? null : int.parse(time.substring(0, 2)) * 60 + int.parse(time.substring(3, 5));
+      await _db.addServerPlan(id, t['date'] as String, t['title'] as String, min, t['remind'] == true, t['done'] == true);
+      changed = true;
+    }
+    if (!changed) return;
+    await load();
+    await rescheduleAll();
   }
 
   /// Re-registers reminders after an app start (they survive reboots, but this keeps them in step).
