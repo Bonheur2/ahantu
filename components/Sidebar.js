@@ -1,11 +1,12 @@
 "use client";
-import { LayoutDashboard, LogOut, MapPin, Radio, Settings, Users } from "lucide-react";
+import { LayoutDashboard, LogOut, MapPin, Radio, Settings, Smartphone, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
 const items = [
   { href: "/", label: "Dashboard", Icon: LayoutDashboard },
   { href: "/people", label: "People", Icon: Users },
+  { href: "/devices", label: "Devices", Icon: Smartphone },
   { href: "/activity", label: "Location activity", Icon: Radio },
   { href: "/settings", label: "Settings", Icon: Settings },
 ];

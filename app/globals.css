@@ -365,3 +365,16 @@ body, button, input, select, textarea { font-family:var(--font-poppins), Poppins
 .state-card .login-sub { margin:0 auto; max-width:300px; line-height:1.6; }
 
 .map-note { position:absolute; top:56px; left:12px; z-index:1000; background:#111827e6; color:#fff; font-size:12px; font-weight:500; padding:8px 12px; border-radius:8px; }
+
+/* Device pairing */
+.pair-box { display: grid; gap: 14px; }
+.pair-row { display: grid; gap: 4px; }
+.pair-label { font-size: 12px; font-weight: 600; color: #6b7280; }
+.pair-line { display: flex; align-items: center; gap: 8px; }
+.pair-code { font-size: 28px; letter-spacing: 3px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pair-code.dead { color: #9ca3af; text-decoration: line-through; }
+.pair-code.small { font-size: 14px; letter-spacing: 2px; }
+.pair-server { font-size: 14px; font-weight: 600; word-break: break-all; }
+.pair-warn { color: #b45309; }
+.pair-help { margin: 0; font-size: 13px; color: #6b7280; }
+.batt { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }

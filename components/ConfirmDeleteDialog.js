@@ -3,7 +3,7 @@ import { Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 // Styled replacement for window.confirm when deleting a person.
-export default function ConfirmDeleteDialog({ open, name, onConfirm, onClose }) {
+export default function ConfirmDeleteDialog({ open, name, onConfirm, onClose, title, description, confirmLabel = "Delete person" }) {
   const ref = useRef(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -38,16 +38,20 @@ export default function ConfirmDeleteDialog({ open, name, onConfirm, onClose }) 
     >
       <div className="confirm-body">
         <div className="confirm-icon"><Trash2 size={24} strokeWidth={1.8} /></div>
-        <h2>Delete {name}?</h2>
+        <h2>{title ?? `Delete ${name}?`}</h2>
         <p>
-          This permanently removes <b>{name}</b>, their consent link and their last known location.
-          This can&apos;t be undone.
+          {description ?? (
+            <>
+              This permanently removes <b>{name}</b>, their consent link and their last known location.
+              This can&apos;t be undone.
+            </>
+          )}
         </p>
         {error && <p className="error" role="alert">{error}</p>}
         <div className="confirm-actions">
           <button type="button" className="btn" onClick={onClose} disabled={busy} autoFocus>Cancel</button>
           <button type="button" className="btn danger-solid" onClick={confirm} disabled={busy}>
-            {busy ? "Deleting..." : "Delete person"}
+            {busy ? "Working..." : confirmLabel}
           </button>
         </div>
       </div>

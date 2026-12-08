@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth";
 
-// Public: login page, auth API, recipient consent page + its location API, health check.
-const PUBLIC = [/^\/login$/, /^\/api\/auth\//, /^\/share\//, /^\/api\/location\//, /^\/api\/health$/];
+// Public: login page + APIs, recipient consent page + its location API, health check, and the
+// phone app's pairing + location upload (a one-time code, then a secret device token).
+const PUBLIC = [
+  /^\/login$/, /^\/api\/auth\//, /^\/share\//, /^\/api\/location\//, /^\/api\/health$/,
+  /^\/api\/device\//,
+];
 
 export function proxy(req) {
   const { pathname } = req.nextUrl;
