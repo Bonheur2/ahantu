@@ -1,0 +1,40 @@
+import 'package:flutter/material.dart';
+
+import 'screens/home_screen.dart';
+import 'screens/pair_screen.dart';
+import 'session.dart';
+import 'theme.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  final session = AppSession();
+  runApp(SessionScope(session: session, child: const AhantuApp()));
+  session.load();
+}
+
+class AhantuApp extends StatelessWidget {
+  const AhantuApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Ahantu',
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(),
+      home: const _Gate(),
+    );
+  }
+}
+
+class _Gate extends StatelessWidget {
+  const _Gate();
+
+  @override
+  Widget build(BuildContext context) {
+    final session = SessionScope.of(context);
+    if (!session.loaded) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator(color: C.yellow)));
+    }
+    return session.paired ? const HomeScreen() : const PairScreen();
+  }
+}
