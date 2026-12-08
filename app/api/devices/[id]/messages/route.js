@@ -17,7 +17,7 @@ export async function POST(req, { params }) {
   const id = await parseId(params);
   if (!id) return Response.json({ error: "invalid id" }, { status: 400 });
   const b = await req.json().catch(() => null);
-  const message = await addMessage(id, "admin", b?.body);
+  const message = await addMessage(id, "admin", b?.body, b?.imageUrl);
   if (!message) return Response.json({ error: "empty message" }, { status: 400 });
   return Response.json({ message });
 }

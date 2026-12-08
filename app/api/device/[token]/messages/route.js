@@ -14,7 +14,7 @@ export async function POST(req, { params }) {
   const id = await deviceIdForToken(token);
   if (!id) return Response.json({ error: "device removed" }, { status: 410 });
   const b = await req.json().catch(() => null);
-  const message = await addMessage(id, "device", b?.body);
+  const message = await addMessage(id, "device", b?.body, b?.imageUrl);
   if (!message) return Response.json({ error: "empty message" }, { status: 400 });
   return Response.json({ message });
 }

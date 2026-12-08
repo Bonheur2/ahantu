@@ -10,7 +10,7 @@ class LocalDb {
 
   Future<Database> get db async => _db ??= await openDatabase(
         p.join(await getDatabasesPath(), 'ahantu.db'),
-        version: 4,
+        version: 5,
         onUpgrade: (d, from, _) async {
           if (from < 2) await _createPlans(d);
           if (from < 3) {
@@ -18,6 +18,7 @@ class LocalDb {
             if (!cols.contains('server_id')) await d.execute('alter table plans add column server_id integer');
           }
           if (from < 4) await _v4(d);
+          if (from < 5) await _v5(d);
         },
         onCreate: (d, _) async {
           await _createPlans(d);
@@ -37,6 +38,7 @@ class LocalDb {
               updated_at integer not null
             )''');
           await _v4(d);
+          await _v5(d);
         },
       );
 
@@ -52,6 +54,11 @@ class LocalDb {
       server_id integer,
       repeat_id integer
     )''');
+
+  static Future<void> _v5(Database d) async {
+    final cols = (await d.rawQuery('pragma table_info(messages)')).map((r) => r['name']).toList();
+    if (!cols.contains('image_url')) await d.execute('alter table messages add column image_url text');
+  }
 
   static Future<void> _v4(Database d) async {
     final cols = (await d.rawQuery('pragma table_info(plans)')).map((r) => r['name']).toList();
@@ -139,17 +146,17 @@ class LocalDb {
     return (r.first['m'] as int?) ?? 0;
   }
 
-  Future<void> addServerMessage(int serverId, String sender, String body, DateTime at) async =>
+  Future<void> addServerMessage(int serverId, String sender, String body, DateTime at, [String? imageUrl]) async =>
       (await db).insert(
         'messages',
-        {'server_id': serverId, 'sender': sender, 'body': body, 'created_at': at.millisecondsSinceEpoch},
+        {'server_id': serverId, 'sender': sender, 'body': body, 'image_url': imageUrl, 'created_at': at.millisecondsSinceEpoch},
         conflictAlgorithm: ConflictAlgorithm.ignore,
       );
 
   /// A message typed on the phone, not yet accepted by the server (server_id is null).
-  Future<int> addPending(String body) async => (await db).insert(
+  Future<int> addPending(String body, [String? imageUrl]) async => (await db).insert(
         'messages',
-        {'sender': 'device', 'body': body, 'created_at': DateTime.now().millisecondsSinceEpoch},
+        {'sender': 'device', 'body': body, 'image_url': imageUrl, 'created_at': DateTime.now().millisecondsSinceEpoch},
       );
 
   Future<void> markSent(int localId, int serverId) async {

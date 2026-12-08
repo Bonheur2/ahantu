@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'package:image_picker/image_picker.dart';
+
+import '../api.dart';
 import '../chat.dart';
 import '../session.dart';
 import '../theme.dart';
@@ -16,6 +19,7 @@ class _ChatScreenState extends State<ChatScreen> {
   final _text = TextEditingController();
   final _scroll = ScrollController();
   int _shown = 0;
+  bool _uploading = false;
 
   @override
   void dispose() {
@@ -27,6 +31,39 @@ class _ChatScreenState extends State<ChatScreen> {
   void _toBottom() => WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_scroll.hasClients) _scroll.animateTo(_scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
       });
+
+  Future<void> _photo(ChatController chat) async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: const Icon(LucideIcons.camera), title: const Text('Take a photo'), onTap: () => Navigator.pop(ctx, ImageSource.camera)),
+          ListTile(leading: const Icon(LucideIcons.image), title: const Text('Choose from gallery'), onTap: () => Navigator.pop(ctx, ImageSource.gallery)),
+        ]),
+      ),
+    );
+    if (source == null) return;
+    final file = await ImagePicker().pickImage(source: source, maxWidth: 1600, imageQuality: 80);
+    if (file == null) return;
+    setState(() => _uploading = true);
+    try {
+      await chat.sendImage(file.path);
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  void _viewImage(String url) => Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
+          body: Center(child: InteractiveViewer(child: Image.network(url))),
+        ),
+      ));
 
   void _send(ChatController chat) {
     final t = _text.text;
@@ -107,7 +144,24 @@ class _ChatScreenState extends State<ChatScreen> {
                         ),
                       ),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-                        Align(alignment: Alignment.centerLeft, child: Text(m.body, style: const TextStyle(fontSize: 15, height: 1.35))),
+                        if (m.imageUrl != null)
+                          Padding(
+                            padding: EdgeInsets.only(bottom: m.body.isEmpty ? 0 : 6),
+                            child: GestureDetector(
+                              onTap: () => _viewImage(m.imageUrl!),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: Image.network(
+                                  m.imageUrl!,
+                                  width: 220,
+                                  fit: BoxFit.cover,
+                                  loadingBuilder: (_, child, p) => p == null ? child : const SizedBox(width: 220, height: 140, child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
+                                  errorBuilder: (_, _, _) => const SizedBox(width: 220, height: 80, child: Center(child: Icon(LucideIcons.imageOff, color: C.muted))),
+                                ),
+                              ),
+                            ),
+                          ),
+                        if (m.body.isNotEmpty) Align(alignment: Alignment.centerLeft, child: Text(m.body, style: const TextStyle(fontSize: 15, height: 1.35))),
                         const SizedBox(height: 3),
                         Row(mainAxisSize: MainAxisSize.min, children: [
                           Text(_hm(m.at), style: const TextStyle(fontSize: 10, color: C.body)),
@@ -160,6 +214,13 @@ class _ChatScreenState extends State<ChatScreen> {
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
           color: Colors.white,
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            SizedBox(
+              width: 44,
+              height: 48,
+              child: _uploading
+                  ? const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: C.amber)))
+                  : IconButton(onPressed: () => _photo(chat), icon: const Icon(LucideIcons.imagePlus, color: C.body)),
+            ),
             Expanded(
               child: TextField(
                 controller: _text,

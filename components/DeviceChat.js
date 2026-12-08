@@ -1,5 +1,5 @@
 "use client";
-import { MessageCircle, Send } from "lucide-react";
+import { ImagePlus, MessageCircle, Send } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 
 function dayLabel(iso) {
@@ -12,6 +12,8 @@ export default function DeviceChat({ deviceId, disabled }) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
   const [err, setErr] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef(null);
   const lastId = useRef(0);
   const box = useRef(null);
 
@@ -34,6 +36,37 @@ export default function DeviceChat({ deviceId, disabled }) {
   }, [poll]);
 
   useEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight }); }, [messages]);
+
+  async function sendPhoto(file) {
+    if (!file) return;
+    setErr(null);
+    setUploading(true);
+    try {
+      const sres = await fetch(`/api/devices/${deviceId}/upload-sign`, { method: "POST" });
+      const sig = await sres.json();
+      if (!sres.ok) throw new Error(sig.error || "Photo sharing is not available.");
+      const form = new FormData();
+      form.append("file", file);
+      form.append("api_key", sig.apiKey);
+      form.append("timestamp", sig.timestamp);
+      form.append("signature", sig.signature);
+      form.append("folder", sig.folder);
+      const up = await fetch(`https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`, { method: "POST", body: form });
+      const data = await up.json();
+      if (!up.ok) throw new Error(data.error?.message || "Upload failed.");
+      const res = await fetch(`/api/devices/${deviceId}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageUrl: data.secure_url }),
+      });
+      if (!res.ok) throw new Error("Photo not sent.");
+      poll();
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setUploading(false);
+    }
+  }
 
   async function send(e, quick) {
     e?.preventDefault();
@@ -61,6 +94,7 @@ export default function DeviceChat({ deviceId, disabled }) {
             <span className="chat-day" suppressHydrationWarning>{dayLabel(m.at)}</span>
           )}
           <div className={"chat-msg " + (m.sender === "admin" ? "me" : "them")}>
+            {m.imageUrl && <a href={m.imageUrl} target="_blank" rel="noreferrer"><img className="chat-img" src={m.imageUrl} alt="Shared photo" loading="lazy" /></a>}
             {m.body}
             <small suppressHydrationWarning>{new Date(m.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</small>
           </div>
@@ -73,6 +107,8 @@ export default function DeviceChat({ deviceId, disabled }) {
         ))}
       </div>
       <form className="chat-form" onSubmit={send}>
+        <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => { sendPhoto(e.target.files?.[0]); e.target.value = ""; }} />
+        <button type="button" className="btn" disabled={disabled || uploading} onClick={() => fileRef.current?.click()} aria-label="Send a photo"><ImagePlus size={15} /></button>
         <input className="s-input" value={text} maxLength={2000} disabled={disabled} placeholder="Type a message" onChange={e => setText(e.target.value)} />
         <button className="btn primary" disabled={disabled || !text.trim()}><Send size={15} /></button>
       </form>

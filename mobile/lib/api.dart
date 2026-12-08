@@ -31,7 +31,8 @@ class ClaimResult {
 class ApiGone implements Exception {}
 
 class ServerMessage {
-  ServerMessage({required this.id, required this.sender, required this.body, required this.at});
+  ServerMessage({required this.id, required this.sender, required this.body, required this.at, this.imageUrl});
+  final String? imageUrl;
   final int id;
   final String sender;
   final String body;
@@ -41,6 +42,7 @@ class ServerMessage {
         id: (j['id'] as num).toInt(),
         sender: j['sender'] as String,
         body: j['body'] as String,
+        imageUrl: j['imageUrl'] as String?,
         at: DateTime.parse(j['at'] as String).toLocal(),
       );
 }
@@ -98,9 +100,11 @@ class ApiClient {
 
   Future<void> unlink(String deviceToken) => _request('DELETE', '/api/device/$deviceToken');
 
-  Future<ServerMessage> sendMessage(String deviceToken, String body) async {
+  Future<Map<String, dynamic>> signUpload(String deviceToken) => _request('POST', '/api/device/$deviceToken/upload-sign', body: {});
+
+  Future<ServerMessage> sendMessage(String deviceToken, String body, {String? imageUrl}) async {
     try {
-      final data = await _request('POST', '/api/device/$deviceToken/messages', body: {'body': body});
+      final data = await _request('POST', '/api/device/$deviceToken/messages', body: {'body': body, 'imageUrl': ?imageUrl});
       return ServerMessage.fromJson(data['message'] as Map<String, dynamic>);
     } on ApiException catch (e) {
       if (e.status == 410) throw ApiGone();

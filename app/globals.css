@@ -411,3 +411,5 @@ body, button, input, select, textarea { font-family:var(--font-poppins), Poppins
 .quick-row { display:flex; gap:6px; flex-wrap:wrap; padding:0 22px 10px; }
 .quick-row button { border:1px solid #e9edf5; background:#fff; border-radius:999px; padding:5px 12px; font-size:12px; font-weight:600; color:#475467; cursor:pointer; }
 .quick-row button:hover { background:#fff5df; border-color:#ffc107; }
+
+.chat-img { display:block; max-width:100%; max-height:240px; border-radius:8px; margin-bottom:4px; }
