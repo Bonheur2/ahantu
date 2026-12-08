@@ -108,7 +108,7 @@ export default function DeviceChat({ deviceId, disabled }) {
           {(i === 0 || new Date(messages[i - 1].at).toDateString() !== new Date(m.at).toDateString()) && (
             <span className="chat-day" suppressHydrationWarning>{dayLabel(m.at)}</span>
           )}
-          <div className={"chat-msg " + (m.sender === "admin" ? "me" : "them")}>
+          <div className={"chat-msg " + (m.sender === "admin" ? "me" : "them") + (i === 0 || messages[i - 1].sender !== m.sender || new Date(messages[i - 1].at).toDateString() !== new Date(m.at).toDateString() ? " first" : "")}>
             {m.imageUrl && <a href={m.imageUrl} target="_blank" rel="noreferrer"><img className="chat-img" src={m.imageUrl} alt="Shared photo" loading="lazy" /></a>}
             {m.body}
             <small suppressHydrationWarning>{new Date(m.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</small>
