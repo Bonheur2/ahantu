@@ -378,3 +378,12 @@ body, button, input, select, textarea { font-family:var(--font-poppins), Poppins
 .pair-warn { color: #b45309; }
 .pair-help { margin: 0; font-size: 13px; color: #6b7280; }
 .batt { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+
+/* Device chat */
+.chat-box { display:flex; flex-direction:column; gap:8px; height:280px; overflow-y:auto; padding:6px 22px 14px; }
+.chat-msg { max-width:80%; padding:9px 12px; border-radius:12px; font-size:14px; line-height:1.4; white-space:pre-wrap; word-break:break-word; }
+.chat-msg small { display:block; margin-top:3px; font-size:10px; opacity:.6; }
+.chat-msg.me { align-self:flex-end; background:#ffc107; color:#18202f; border-bottom-right-radius:3px; }
+.chat-msg.them { align-self:flex-start; background:#eef1f5; border-bottom-left-radius:3px; }
+.chat-form { display:flex; gap:8px; padding:0 22px 18px; }
+.chat-form .s-input { flex:1; margin:0; }

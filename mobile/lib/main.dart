@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'screens/home_screen.dart';
+import 'screens/shell_screen.dart';
 import 'screens/pair_screen.dart';
 import 'session.dart';
 import 'theme.dart';
@@ -35,6 +35,6 @@ class _Gate extends StatelessWidget {
     if (!session.loaded) {
       return const Scaffold(body: Center(child: CircularProgressIndicator(color: C.yellow)));
     }
-    return session.paired ? const HomeScreen() : const PairScreen();
+    return session.paired ? const ShellScreen() : const PairScreen();
   }
 }

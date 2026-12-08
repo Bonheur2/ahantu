@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
+import DeviceChat from "./DeviceChat";
 import LiveMap from "./LiveMap";
 import PairingCode from "./PairingCode";
 
@@ -72,7 +73,8 @@ export default function DeviceDetail({ device, baseUrl, mapsKey }) {
 
       <div className="detail-grid">
         <section className="s-card">
-          <div className="s-head"><div className="s-icon"><MapPin size={20} /></div><div><h2>Current location</h2><p>{device.online ? "Updating live." : loc ? "Offline. Showing the last known position." : "No location received yet."}</p></div></div>
+          <div className="s-head"><div className="s-icon"><MapPin size={20} /></div><div><h2>Current location</h2><p>{device.locationOff ? "Location is turned off on the phone." : device.online ? "Updating live." : loc ? "Offline. Showing the last known position." : "No location received yet."}</p></div></div>
+          {device.locationOff && <div className="map-note" style={{ position: "static", margin: "0 22px 12px" }}>The user turned location off on this device. Showing the last exact position.</div>}
           {loc ? (
             <>
               <div className="d-map-wrap">
@@ -104,6 +106,8 @@ export default function DeviceDetail({ device, baseUrl, mapsKey }) {
         </section>
 
         <div className="d-col">
+          <DeviceChat deviceId={device.id} disabled={!device.claimed} />
+
           <section className="s-card">
             <div className="s-head"><div className="s-icon"><KeyRound size={20} /></div><div><h2>Pairing</h2><p>{device.claimed ? "This device is paired." : "Enter this code in the app."}</p></div></div>
             <div style={{ padding: "6px 22px 18px" }}>

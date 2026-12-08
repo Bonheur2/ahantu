@@ -55,8 +55,11 @@ class HomeScreen extends StatelessWidget {
             : 'Sharing is off';
         return Scaffold(
           body: SafeArea(
-            child: Padding(
+            child: LayoutBuilder(builder: (context, box) => SingleChildScrollView(
               padding: const EdgeInsets.all(20),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: box.maxHeight - 40),
+                child: IntrinsicHeight(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -109,6 +112,15 @@ class HomeScreen extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 14),
                       child: Text(problem, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: C.red)),
                     ),
+                  if (t.approximate)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 14),
+                      child: Text(
+                        'Location is off on this phone. Only your approximate area is shared. Turn location on for exact sharing.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 13, color: C.amber),
+                      ),
+                    ),
                   if (sharing && !t.hasAlways)
                     const Padding(
                       padding: EdgeInsets.only(top: 14),
@@ -127,6 +139,8 @@ class HomeScreen extends StatelessWidget {
                 ],
               ),
             ),
+              ),
+            )),
           ),
         );
       },

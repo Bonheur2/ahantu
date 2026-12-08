@@ -18,6 +18,7 @@ export async function POST(req, { params }) {
     accuracy: num(b.accuracy),
     speed: num(b.speed),
     heading: num(b.heading),
+    locationOff: b.locationOff === true,
     battery: battery === null ? null : Math.max(0, Math.min(100, Math.round(battery))),
   });
   if (!saved) return Response.json({ error: "device removed" }, { status: 410 });

@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'chat.dart';
 import 'config.dart';
 import 'tracker.dart';
 
@@ -22,9 +23,11 @@ class SessionScope extends InheritedNotifier<AppSession> {
 class AppSession extends ChangeNotifier {
   AppSession() {
     tracker = Tracker(this);
+    chat = ChatController(this);
   }
 
   late final Tracker tracker;
+  late final ChatController chat;
 
   bool loaded = false;
   String baseUrl = kDefaultBaseUrl;
@@ -46,6 +49,7 @@ class AppSession extends ChangeNotifier {
     notifyListeners();
 
     // Resume after an app restart, without surprising the user with permission prompts.
+    if (paired) unawaited(chat.start());
     if (paired && trackingEnabled) unawaited(tracker.start(prompt: false));
   }
 
@@ -88,6 +92,7 @@ class AppSession extends ChangeNotifier {
     notice = null;
     await _save();
     notifyListeners();
+    unawaited(chat.start());
     unawaited(tracker.start(prompt: true).then((result) async {
       trackingEnabled = result == TrackResult.started;
       await _save();
@@ -129,6 +134,7 @@ class AppSession extends ChangeNotifier {
   }
 
   Future<void> _forget(String? message) async {
+    await chat.stop(wipe: true);
     deviceToken = null;
     deviceName = null;
     trackingEnabled = true;

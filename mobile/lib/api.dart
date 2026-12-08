@@ -28,6 +28,23 @@ class ClaimResult {
   final String deviceName;
 }
 
+class ApiGone implements Exception {}
+
+class ServerMessage {
+  ServerMessage({required this.id, required this.sender, required this.body, required this.at});
+  final int id;
+  final String sender;
+  final String body;
+  final DateTime at;
+
+  factory ServerMessage.fromJson(Map<String, dynamic> j) => ServerMessage(
+        id: (j['id'] as num).toInt(),
+        sender: j['sender'] as String,
+        body: j['body'] as String,
+        at: DateTime.parse(j['at'] as String).toLocal(),
+      );
+}
+
 /// The phone only talks to three public endpoints: claim, location upload and unlink.
 class ApiClient {
   ApiClient(this.baseUrl);
@@ -80,4 +97,24 @@ class ApiClient {
       _request('POST', '/api/device/$deviceToken/location', body: body);
 
   Future<void> unlink(String deviceToken) => _request('DELETE', '/api/device/$deviceToken');
+
+  Future<ServerMessage> sendMessage(String deviceToken, String body) async {
+    try {
+      final data = await _request('POST', '/api/device/$deviceToken/messages', body: {'body': body});
+      return ServerMessage.fromJson(data['message'] as Map<String, dynamic>);
+    } on ApiException catch (e) {
+      if (e.status == 410) throw ApiGone();
+      rethrow;
+    }
+  }
+
+  Future<List<ServerMessage>> fetchMessages(String deviceToken, int after) async {
+    try {
+      final data = await _request('GET', '/api/device/$deviceToken/messages?after=$after');
+      return [for (final m in (data['messages'] as List)) ServerMessage.fromJson(m as Map<String, dynamic>)];
+    } on ApiException catch (e) {
+      if (e.status == 410) throw ApiGone();
+      rethrow;
+    }
+  }
 }

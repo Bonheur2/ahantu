@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:battery_plus/battery_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
 import 'package:permission_handler/permission_handler.dart';
 
 import 'api.dart';
@@ -30,6 +32,8 @@ class Tracker extends ChangeNotifier {
 
   bool running = false;
   bool hasAlways = false;
+  bool approximate = false; // true while only a rough IP-based area is being shared
+  Timer? _ipTimer;
   TrackResult? problem; // why tracking could not start, if it could not
   DateTime? lastSentAt;
   String? lastError;
@@ -38,7 +42,13 @@ class Tracker extends ChangeNotifier {
   Future<TrackResult> start({bool prompt = true}) async {
     if (running) return TrackResult.started;
 
-    if (!await Geolocator.isLocationServiceEnabled()) return _fail(TrackResult.servicesOff);
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      // Fallback ONLY while the phone's location switch is off. Never used when the user
+      // denied permission, and never alongside GPS.
+      _startIpFallback();
+      return _fail(TrackResult.servicesOff);
+    }
+    _stopIpFallback();
 
     var perm = await Geolocator.checkPermission();
     if (perm == LocationPermission.denied && prompt) perm = await Geolocator.requestPermission();
@@ -104,6 +114,62 @@ class Tracker extends ChangeNotifier {
     return TrackResult.started;
   }
 
+  void _startIpFallback() {
+    if (_ipTimer != null || session.deviceToken == null) return;
+    approximate = true;
+    _ipTick();
+    _ipTimer = Timer.periodic(const Duration(minutes: 10), (_) => _ipTick());
+  }
+
+  void _stopIpFallback() {
+    _ipTimer?.cancel();
+    _ipTimer = null;
+    if (approximate) {
+      approximate = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _ipTick() async {
+    // GPS switched back on: hand over to real tracking.
+    if (await Geolocator.isLocationServiceEnabled()) {
+      _stopIpFallback();
+      await start(prompt: false);
+      return;
+    }
+    final token = session.deviceToken;
+    if (token == null) return;
+    try {
+      final r = await http.get(Uri.parse('https://ipapi.co/json/')).timeout(const Duration(seconds: 15));
+      final j = jsonDecode(r.body) as Map<String, dynamic>;
+      final lat = (j['latitude'] as num?)?.toDouble();
+      final lng = (j['longitude'] as num?)?.toDouble();
+      if (lat == null || lng == null) return;
+      int? battery;
+      try {
+        battery = await _battery.batteryLevel;
+      } catch (_) {}
+      // A huge accuracy radius tells the dashboard this is only a rough area.
+      await session.api.postLocation(token, {
+        'latitude': lat,
+        'longitude': lng,
+        'accuracy': 25000,
+        'locationOff': true, // server keeps the last exact fix and tells the admin it was turned off
+        'battery': ?battery,
+      });
+      lastSentAt = DateTime.now();
+      lastError = null;
+    } on ApiException catch (e) {
+      if (e.status == 410) {
+        _stopIpFallback();
+        await session.deviceRemoved();
+        return;
+      }
+      lastError = e.message;
+    } catch (_) {}
+    notifyListeners();
+  }
+
   TrackResult _fail(TrackResult r) {
     problem = r;
     notifyListeners();
@@ -111,6 +177,7 @@ class Tracker extends ChangeNotifier {
   }
 
   Future<void> stop() async {
+    _stopIpFallback();
     await _sub?.cancel();
     _sub = null;
     _heartbeat?.cancel();

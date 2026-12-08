@@ -74,7 +74,7 @@ export default function DevicesTable({ devices }) {
                   </td>
                   <td className="location-cell">
                     {d.location
-                      ? (<>{d.location.placeName ?? "Place name unavailable"}<br /><small>{d.online ? "" : <>Last seen <TimeAgo iso={d.location.at} /> &middot; </>}{d.location.latitude.toFixed(5)}, {d.location.longitude.toFixed(5)}</small></>)
+                      ? (<>{d.location.placeName ?? "Place name unavailable"}<br />{d.locationOff && <small style={{ color: "#c0392b", fontWeight: 700 }}>Location turned off by user &middot; </small>}<small>{d.online ? "" : <>Last seen <TimeAgo iso={d.location.at} /> &middot; </>}{d.location.latitude.toFixed(5)}, {d.location.longitude.toFixed(5)}</small></>)
                       : d.pairingCode
                         ? <span className="pair-code small">{d.pairingCode}</span>
                         : <span className="empty">{d.claimed ? "No location yet" : "Code expired"}</span>}

@@ -1,0 +1,66 @@
+"use client";
+import { MessageCircle, Send } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+export default function DeviceChat({ deviceId, disabled }) {
+  const [messages, setMessages] = useState([]);
+  const [text, setText] = useState("");
+  const [err, setErr] = useState(null);
+  const lastId = useRef(0);
+  const box = useRef(null);
+
+  const poll = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/devices/${deviceId}/messages?after=${lastId.current}`, { cache: "no-store" });
+      if (!res.ok) return;
+      const { messages: fresh } = await res.json();
+      if (fresh.length) {
+        lastId.current = fresh[fresh.length - 1].id;
+        setMessages(m => [...m, ...fresh]);
+      }
+    } catch {}
+  }, [deviceId]);
+
+  useEffect(() => {
+    poll();
+    const t = setInterval(poll, 4000);
+    return () => clearInterval(t);
+  }, [poll]);
+
+  useEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight }); }, [messages]);
+
+  async function send(e) {
+    e.preventDefault();
+    const body = text.trim();
+    if (!body) return;
+    setText("");
+    setErr(null);
+    const res = await fetch(`/api/devices/${deviceId}/messages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ body }),
+    });
+    if (!res.ok) { setErr("Message not sent."); setText(body); return; }
+    poll();
+  }
+
+  return (
+    <section className="s-card">
+      <div className="s-head"><div className="s-icon"><MessageCircle size={20} /></div><div><h2>Chat</h2><p>{disabled ? "Pair the phone to chat." : "Messages show up in the phone's Chat tab."}</p></div></div>
+      <div className="chat-box" ref={box}>
+        {messages.length === 0 && <p className="empty">No messages yet.</p>}
+        {messages.map(m => (
+          <div key={m.id} className={"chat-msg " + (m.sender === "admin" ? "me" : "them")}>
+            {m.body}
+            <small suppressHydrationWarning>{new Date(m.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</small>
+          </div>
+        ))}
+      </div>
+      <form className="chat-form" onSubmit={send}>
+        <input className="s-input" value={text} maxLength={2000} disabled={disabled} placeholder="Type a message" onChange={e => setText(e.target.value)} />
+        <button className="btn primary" disabled={disabled || !text.trim()}><Send size={15} /></button>
+      </form>
+      {err && <p style={{ color: "#d92d3f", fontSize: 13, padding: "0 22px 14px" }}>{err}</p>}
+    </section>
+  );
+}
