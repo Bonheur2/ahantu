@@ -22,6 +22,8 @@ export default function LoginForm() {
       setError((await res.json().catch(() => ({}))).error || "Could not sign in.");
       return;
     }
+    const { mustChange } = await res.json().catch(() => ({}));
+    if (mustChange) { window.location.href = "/change-credentials"; return; }
     const next = new URLSearchParams(window.location.search).get("next");
     // Only allow same-site relative redirects.
     window.location.href = next && next.startsWith("/") && !next.startsWith("//") ? next : "/";

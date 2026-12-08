@@ -402,3 +402,12 @@ body, button, input, select, textarea { font-family:var(--font-poppins), Poppins
 .task-item small { color:#8a94a7; font-size:12px; }
 .task-del { border:0; background:none; color:#98a1b3; cursor:pointer; padding:4px; }
 .task-del:hover { color:#d92d3f; }
+
+/* Mood + quick replies */
+.mood-row { display:flex; gap:8px; overflow-x:auto; padding:6px 22px 18px; }
+.mood-day { display:flex; flex-direction:column; align-items:center; gap:2px; min-width:44px; }
+.mood-day span { font-size:26px; }
+.mood-day small { font-size:10px; color:#8a94a7; }
+.quick-row { display:flex; gap:6px; flex-wrap:wrap; padding:0 22px 10px; }
+.quick-row button { border:1px solid #e9edf5; background:#fff; border-radius:999px; padding:5px 12px; font-size:12px; font-weight:600; color:#475467; cursor:pointer; }
+.quick-row button:hover { background:#fff5df; border-color:#ffc107; }

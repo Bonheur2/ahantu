@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
 import DeviceChat from "./DeviceChat";
+import DeviceMood from "./DeviceMood";
 import DeviceTasks from "./DeviceTasks";
 import LiveMap from "./LiveMap";
 import PairingCode from "./PairingCode";
@@ -109,12 +110,15 @@ export default function DeviceDetail({ device, baseUrl, mapsKey }) {
         <div className="d-col">
           <DeviceChat deviceId={device.id} disabled={!device.claimed} />
 
+          <DeviceMood deviceId={device.id} />
+
           <DeviceTasks deviceId={device.id} disabled={!device.claimed} />
 
           <section className="s-card">
             <div className="s-head"><div className="s-icon"><KeyRound size={20} /></div><div><h2>Pairing</h2><p>{device.claimed ? "This device is paired." : "Enter this code in the app."}</p></div></div>
             <div style={{ padding: "6px 22px 18px" }}>
               {device.pairingCode && <PairingCode code={device.pairingCode} expiresAt={device.pairingExpiresAt} baseUrl={baseUrl} />}
+              {device.claimed && <p style={{ fontSize: 13, color: "#667085", margin: "0 0 10px" }}>Phone sign-in: {device.loginUsername ? <strong>{device.loginUsername}</strong> : "not set up yet"}</p>}
               {!device.claimed && !device.pairingCode && <p className="empty">The code expired. Generate a new one.</p>}
               <div className="d-actions" style={{ padding: device.pairingCode ? "14px 0 0" : 0 }}>
                 <button className="btn" onClick={() => (device.claimed ? setPairOpen(true) : regenerate())}>

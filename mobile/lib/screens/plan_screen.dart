@@ -91,6 +91,7 @@ class _PlanScreenState extends State<PlanScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
+                if (isToday) ...[_mood(s), const SizedBox(height: 12)],
                 _progress(plans, items.length, done, _label(_selected, today)),
                 if (next != null) ...[
                   const SizedBox(height: 10),
@@ -140,6 +141,33 @@ class _PlanScreenState extends State<PlanScreen> {
           ),
         );
       },
+    );
+  }
+
+  static const _faces = ['😞', '😕', '😐', '🙂', '😄'];
+
+  Widget _mood(AppSession s) {
+    final m = s.moodToday;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.line)),
+      child: Row(children: [
+        Expanded(
+          child: Text(m == null ? 'How are you feeling today?' : 'Today you feel ${const ['very low', 'low', 'okay', 'good', 'great'][m - 1]}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+        ),
+        for (var i = 0; i < 5; i++)
+          GestureDetector(
+            onTap: () => s.setMood(i + 1),
+            child: Container(
+              width: 38,
+              height: 38,
+              margin: const EdgeInsets.only(left: 4),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: m == i + 1 ? C.yellow : Colors.transparent),
+              child: Text(_faces[i], style: TextStyle(fontSize: m == i + 1 ? 24 : 20)),
+            ),
+          ),
+      ]),
     );
   }
 

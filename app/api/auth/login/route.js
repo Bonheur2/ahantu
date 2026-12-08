@@ -11,14 +11,15 @@ export async function POST(req) {
   }
 
   const body = await req.json().catch(() => ({}));
-  if (!checkCredentials(String(body.username ?? ""), String(body.password ?? ""))) {
+  const result = await checkCredentials(String(body.username ?? ""), String(body.password ?? ""));
+  if (!result) {
     recordLoginFailure(ip);
     return NextResponse.json({ error: "Incorrect username or password." }, { status: 401 });
   }
 
   clearLoginFailures(ip);
-  const res = NextResponse.json({ status: "ok" });
-  res.cookies.set(SESSION_COOKIE, createSession(), {
+  const res = NextResponse.json({ status: "ok", mustChange: result.mustChange });
+  res.cookies.set(SESSION_COOKIE, createSession(SESSION_MAX_AGE, result.mustChange), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",

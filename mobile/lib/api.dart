@@ -108,6 +108,18 @@ class ApiClient {
     }
   }
 
+  Future<void> setCredentials(String deviceToken, String username, String password) =>
+      _request('POST', '/api/device/$deviceToken/credentials', body: {'username': username, 'password': password});
+
+  Future<ClaimResult> login(String username, String password, {required String platform, required String model}) async {
+    final data = await _request('POST', '/api/device/login', body: {'username': username, 'password': password, 'platform': platform, 'model': model});
+    final device = data['device'] as Map<String, dynamic>;
+    return ClaimResult(deviceToken: data['deviceToken'] as String, deviceId: (device['id'] as num).toInt(), deviceName: device['name'] as String);
+  }
+
+  Future<void> postMood(String deviceToken, String day, int mood) =>
+      _request('POST', '/api/device/$deviceToken/mood', body: {'day': day, 'mood': mood});
+
   Future<List<Map<String, dynamic>>> fetchTasks(String deviceToken, int after) async {
     final data = await _request('GET', '/api/device/$deviceToken/tasks?after=$after');
     return [for (final t in (data['tasks'] as List)) t as Map<String, dynamic>];

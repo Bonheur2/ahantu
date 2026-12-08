@@ -19,7 +19,18 @@ export function proxy(req) {
     return NextResponse.next();
   }
 
-  if (verifySession(req.cookies.get(SESSION_COOKIE)?.value)) return NextResponse.next();
+  const session = verifySession(req.cookies.get(SESSION_COOKIE)?.value);
+  if (session) {
+    // Still on the default credentials: nothing else is reachable until new ones are set.
+    if (session.mustChange && pathname !== "/change-credentials") {
+      if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Set new credentials first." }, { status: 403 });
+      const url = req.nextUrl.clone();
+      url.pathname = "/change-credentials";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
+    return NextResponse.next();
+  }
 
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });

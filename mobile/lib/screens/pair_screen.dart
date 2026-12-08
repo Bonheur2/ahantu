@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../api.dart';
 import '../session.dart';
 import '../theme.dart';
+import 'auth_card.dart' show PasswordField;
 
 /// Upper-cases input and inserts the dash: "abcd2345" -> "ABCD-2345".
 class _CodeFormatter extends TextInputFormatter {
@@ -26,6 +27,9 @@ class PairScreen extends StatefulWidget {
 class _PairScreenState extends State<PairScreen> {
   final _url = TextEditingController();
   final _code = TextEditingController();
+  final _user = TextEditingController();
+  final _pass = TextEditingController();
+  bool _signIn = false; // already has a login: skip the code
   bool _initialised = false;
   bool _busy = false;
   String? _error;
@@ -34,6 +38,8 @@ class _PairScreenState extends State<PairScreen> {
   void dispose() {
     _url.dispose();
     _code.dispose();
+    _user.dispose();
+    _pass.dispose();
     super.dispose();
   }
 
@@ -43,7 +49,11 @@ class _PairScreenState extends State<PairScreen> {
       _error = null;
     });
     try {
-      await session.pair(_url.text, _code.text);
+      if (_signIn) {
+        await session.signIn(_url.text, _user.text, _pass.text);
+      } else {
+        await session.pair(_url.text, _code.text);
+      }
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -89,7 +99,7 @@ class _PairScreenState extends State<PairScreen> {
                     children: [
                       const Text('Connect this phone', textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 4),
-                      const Text('Get a code in the web admin panel\nunder Devices.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: C.muted)),
+                      Text(_signIn ? 'Use the username and password\nyou chose when you first connected.' : 'Get a code in the web admin panel\nunder Devices.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: C.muted)),
                       const SizedBox(height: 24),
                       _label('Server address'),
                       TextField(
@@ -99,6 +109,13 @@ class _PairScreenState extends State<PairScreen> {
                         decoration: const InputDecoration(hintText: 'https://your-app.onrender.com'),
                       ),
                       const SizedBox(height: 14),
+                      if (_signIn) ...[
+                        _label('Username'),
+                        TextField(controller: _user, autocorrect: false, enableSuggestions: false),
+                        const SizedBox(height: 14),
+                        _label('Password'),
+                        PasswordField(controller: _pass, onSubmitted: _busy ? null : () => _submit(session)),
+                      ] else ...[
                       _label('Pairing code'),
                       TextField(
                         controller: _code,
@@ -110,6 +127,7 @@ class _PairScreenState extends State<PairScreen> {
                         style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: 3),
                         decoration: const InputDecoration(hintText: 'XXXX-XXXX'),
                       ),
+                      ],
                       if (message != null)
                         Padding(
                           padding: const EdgeInsets.only(top: 14),
@@ -120,7 +138,14 @@ class _PairScreenState extends State<PairScreen> {
                         onPressed: _busy ? null : () => _submit(session),
                         child: _busy
                             ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: C.ink))
-                            : const Text('Connect'),
+                            : Text(_signIn ? 'Sign in' : 'Connect'),
+                      ),
+                      TextButton(
+                        onPressed: () => setState(() {
+                          _signIn = !_signIn;
+                          _error = null;
+                        }),
+                        child: Text(_signIn ? 'I have a pairing code' : 'Already set up? Sign in'),
                       ),
                     ],
                   ),

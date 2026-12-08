@@ -8,8 +8,11 @@ String dateKey(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-$
 DateTime parseKey(String k) => DateTime.parse(k);
 DateTime dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
+enum Repeat { once, daily, weekdays, weekly }
+
 class PlanItem {
-  PlanItem({required this.id, required this.date, required this.title, required this.done, this.timeMin, required this.remind, this.serverId});
+  PlanItem({required this.id, required this.date, required this.title, required this.done, this.timeMin, required this.remind, this.serverId, this.repeatId});
+  final int? repeatId;
   final int? serverId; // set when the admin assigned this task
   final int id;
   final String date;
@@ -46,6 +49,7 @@ class PlanController extends ChangeNotifier {
           timeMin: r['time_min'] as int?,
           remind: (r['remind'] as int) == 1,
           serverId: r['server_id'] as int?,
+          repeatId: r['repeat_id'] as int?,
         ),
     ];
     _lastServerTask = all.fold(0, (a, p) => (p.serverId ?? 0) > a ? p.serverId! : a);
@@ -80,9 +84,20 @@ class PlanController extends ChangeNotifier {
     return up.isEmpty ? null : up.first;
   }
 
-  Future<void> add(DateTime date, String title, {TimeOfDay? time, bool remind = false}) async {
+  Future<void> add(DateTime date, String title, {TimeOfDay? time, bool remind = false, Repeat repeat = Repeat.once}) async {
     final t = title.trim();
     if (t.isEmpty) return;
+    if (repeat != Repeat.once) {
+      final mask = switch (repeat) {
+        Repeat.daily => 127,
+        Repeat.weekdays => 31,
+        _ => 1 << (date.weekday - 1),
+      };
+      await _db.addRepeat(t, time == null ? null : time.hour * 60 + time.minute, remind && time != null, mask, dateKey(date.subtract(const Duration(days: 1))));
+      await ensureRepeats();
+      await rescheduleAll();
+      return;
+    }
     final id = await _db.addPlan(dateKey(date), t, time == null ? null : time.hour * 60 + time.minute, remind && time != null);
     await load();
     await Reminders.instance.schedule(all.firstWhere((p) => p.id == id));
@@ -95,9 +110,33 @@ class PlanController extends ChangeNotifier {
     await Reminders.instance.schedule(all.firstWhere((x) => x.id == p.id));
   }
 
-  Future<void> remove(PlanItem p) async {
-    await _db.deletePlan(p.id);
-    await Reminders.instance.cancel(p.id);
+  Future<void> remove(PlanItem p, {bool allFuture = false}) async {
+    if (allFuture && p.repeatId != null) {
+      for (final id in await _db.deleteRepeat(p.repeatId!, p.date)) {
+        await Reminders.instance.cancel(id);
+      }
+    } else {
+      await _db.deletePlan(p.id);
+      await Reminders.instance.cancel(p.id);
+    }
+    await load();
+  }
+
+  /// Creates the next two weeks of occurrences for every repeating task (each date only once,
+  /// so an occurrence you deleted stays deleted).
+  Future<void> ensureRepeats() async {
+    final horizon = dayOnly(DateTime.now()).add(const Duration(days: 14));
+    for (final r in await _db.repeats()) {
+      var d = parseKey(r['gen_until'] as String).add(const Duration(days: 1));
+      final mask = r['weekdays'] as int;
+      while (!d.isAfter(horizon)) {
+        if (mask & (1 << (d.weekday - 1)) != 0) {
+          await _db.addRepeatPlan(r['id'] as int, dateKey(d), r['title'] as String, r['time_min'] as int?, (r['remind'] as int) == 1);
+        }
+        d = d.add(const Duration(days: 1));
+      }
+      await _db.setRepeatGen(r['id'] as int, dateKey(horizon));
+    }
     await load();
   }
 

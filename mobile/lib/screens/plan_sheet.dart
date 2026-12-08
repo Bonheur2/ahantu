@@ -33,6 +33,7 @@ class _AddPlanState extends State<_AddPlan> {
   final _title = TextEditingController();
   TimeOfDay? _time;
   bool _remind = false;
+  Repeat _repeat = Repeat.once;
 
   @override
   void dispose() {
@@ -48,7 +49,7 @@ class _AddPlanState extends State<_AddPlan> {
   Future<void> _save() async {
     if (_title.text.trim().isEmpty) return;
     if (_remind && _time != null) await Reminders.instance.requestPermission();
-    await widget.plans.add(widget.date, _title.text, time: _time, remind: _remind);
+    await widget.plans.add(widget.date, _title.text, time: _time, remind: _remind, repeat: _repeat);
     if (mounted) Navigator.pop(context);
   }
 
@@ -86,7 +87,17 @@ class _AddPlanState extends State<_AddPlan> {
           value: _remind,
           onChanged: _time == null ? null : (v) => setState(() => _remind = v),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
+        Wrap(spacing: 8, children: [
+          for (final (r, label) in [(Repeat.once, 'Once'), (Repeat.daily, 'Every day'), (Repeat.weekdays, 'Mon-Fri'), (Repeat.weekly, 'Every week')])
+            ChoiceChip(
+              label: Text(label),
+              selected: _repeat == r,
+              selectedColor: C.yellow,
+              onSelected: (_) => setState(() => _repeat = r),
+            ),
+        ]),
+        const SizedBox(height: 14),
         FilledButton(onPressed: _save, child: const Text('Add')),
       ]),
     );
@@ -104,7 +115,30 @@ class PlanTile extends StatelessWidget {
     return Dismissible(
       key: ValueKey('plan-${item.id}'),
       direction: DismissDirection.endToStart,
-      onDismissed: (_) => plans.remove(item),
+      confirmDismiss: (_) async {
+        if (item.repeatId == null) {
+          await plans.remove(item);
+          return false; // the list rebuilds without it
+        }
+        final choice = await showDialog<String>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Delete repeating task', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+            content: Text('"${item.title}" repeats. What should be deleted?', style: const TextStyle(fontSize: 14, color: C.body)),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              TextButton(onPressed: () => Navigator.pop(ctx, 'one'), child: const Text('Only this day')),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: C.redDark, foregroundColor: Colors.white, shape: const RoundedRectangleBorder()),
+                onPressed: () => Navigator.pop(ctx, 'all'),
+                child: const Text('This and future'),
+              ),
+            ],
+          ),
+        );
+        if (choice != null) await plans.remove(item, allFuture: choice == 'all');
+        return false;
+      },
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 20),
@@ -138,6 +172,7 @@ class PlanTile extends StatelessWidget {
                   style: TextStyle(fontSize: 15, color: item.done ? C.muted : C.ink, decoration: item.done ? TextDecoration.lineThrough : null),
                 ),
               ),
+              if (item.repeatId != null) const Padding(padding: EdgeInsets.only(left: 8), child: Icon(Icons.repeat, size: 15, color: C.muted)),
               if (item.serverId != null) ...[
                 const SizedBox(width: 8),
                 Container(

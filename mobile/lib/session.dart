@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
+import 'package:crypto/crypto.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -35,7 +38,12 @@ class AppSession extends ChangeNotifier {
   late final Tracker tracker;
   late final ChatController chat;
   late final PlanController plans;
+  bool credentialsSet = false;
+  bool locked = false; // signed out until the password is typed (cold start)
+  String? _pwHash;
+  String? _pwSalt;
   String profileName = '';
+  int? moodToday; // 1-5, null until answered today
 
   bool loaded = false;
   String baseUrl = kDefaultBaseUrl;
@@ -53,14 +61,34 @@ class AppSession extends ChangeNotifier {
     deviceToken = p.getString('deviceToken');
     deviceName = p.getString('deviceName');
     trackingEnabled = p.getBool('tracking') ?? true;
+    _pwHash = p.getString('pwHash');
+    _pwSalt = p.getString('pwSalt');
+    credentialsSet = _pwHash != null;
+    locked = deviceToken != null && credentialsSet;
     profileName = p.getString('profileName') ?? '';
+    moodToday = p.getString('moodDay') == dateKey(DateTime.now()) ? p.getInt('mood') : null;
     loaded = true;
     notifyListeners();
-    unawaited(plans.load().then((_) => plans.rescheduleAll()));
+    unawaited(plans.load().then((_) => plans.ensureRepeats()).then((_) => plans.rescheduleAll()));
 
     // Resume after an app restart, without surprising the user with permission prompts.
     if (paired) unawaited(chat.start());
     if (paired && trackingEnabled) unawaited(tracker.start(prompt: false));
+  }
+
+  Future<void> setMood(int mood) async {
+    final day = dateKey(DateTime.now());
+    moodToday = mood;
+    final p = await SharedPreferences.getInstance();
+    await p.setString('moodDay', day);
+    await p.setInt('mood', mood);
+    notifyListeners();
+    final t = deviceToken;
+    if (t != null) {
+      try {
+        await api.postMood(t, day, mood);
+      } catch (_) {}
+    }
   }
 
   Future<void> setProfileName(String v) async {
@@ -107,14 +135,79 @@ class AppSession extends ChangeNotifier {
     deviceName = r.deviceName;
     trackingEnabled = true;
     notice = null;
+    credentialsSet = false;
     await _save();
-    notifyListeners();
+    notifyListeners(); // the gate now asks for a username + password before anything starts
+  }
+
+  String _hash(String password, String salt) {
+    List<int> d = utf8.encode('$salt:$password');
+    for (var i = 0; i < 5000; i++) {
+      d = sha256.convert(d).bytes;
+    }
+    return base64Encode(d);
+  }
+
+  Future<void> _rememberPassword(String password) async {
+    final r = Random.secure();
+    _pwSalt = base64Encode(List.generate(16, (_) => r.nextInt(256)));
+    _pwHash = _hash(password, _pwSalt!);
+    credentialsSet = true;
+    locked = false;
+    final p = await SharedPreferences.getInstance();
+    await p.setString('pwHash', _pwHash!);
+    await p.setString('pwSalt', _pwSalt!);
+  }
+
+  void _startServices() {
     unawaited(chat.start());
     unawaited(tracker.start(prompt: true).then((result) async {
       trackingEnabled = result == TrackResult.started;
       await _save();
       notifyListeners();
     }));
+  }
+
+  /// First sign-in with the pairing code is done: choose the username + password for next time.
+  Future<void> setCredentials(String username, String password) async {
+    final t = deviceToken;
+    if (t == null) return;
+    await api.setCredentials(t, username.trim(), password);
+    await _rememberPassword(password);
+    notifyListeners();
+    _startServices();
+  }
+
+  /// Sign in with an existing username + password (reinstall or a new phone).
+  Future<void> signIn(String rawUrl, String username, String password) async {
+    final url = normalizeBaseUrl(rawUrl);
+    if (url.isEmpty) throw ApiException('Enter the server address.');
+    if (username.trim().isEmpty || password.isEmpty) throw ApiException('Enter your username and password.');
+    final info = await _deviceInfo();
+    final r = await ApiClient(url).login(username.trim(), password, platform: info.platform, model: info.model);
+    baseUrl = url;
+    deviceToken = r.deviceToken;
+    deviceName = r.deviceName;
+    trackingEnabled = true;
+    notice = null;
+    await _rememberPassword(password);
+    await _save();
+    notifyListeners();
+    _startServices();
+  }
+
+  /// Checked on the phone, so the lock screen also works offline.
+  bool unlock(String password) {
+    if (_pwHash == null || _pwSalt == null || _hash(password, _pwSalt!) != _pwHash) return false;
+    locked = false;
+    notifyListeners();
+    return true;
+  }
+
+  /// Forgot the password: wipe this app's local data (the admin issues a new pairing code).
+  Future<void> resetLocal() async {
+    await tracker.stop();
+    await _forget('Enter a new pairing code from the admin panel to connect again.');
   }
 
   Future<TrackResult> setTracking(bool on) async {
@@ -152,6 +245,13 @@ class AppSession extends ChangeNotifier {
 
   Future<void> _forget(String? message) async {
     await chat.stop(wipe: true);
+    _pwHash = null;
+    _pwSalt = null;
+    credentialsSet = false;
+    locked = false;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('pwHash');
+    await prefs.remove('pwSalt');
     deviceToken = null;
     deviceName = null;
     trackingEnabled = true;

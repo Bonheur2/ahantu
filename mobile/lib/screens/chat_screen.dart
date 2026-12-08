@@ -137,7 +137,27 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
         ),
         Container(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+          color: Colors.white,
+          height: 44,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            children: [
+              for (final q in const ['On my way', 'OK', 'Running late', 'Need help', 'Thank you', 'I am safe'])
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ActionChip(
+                    label: Text(q, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                    backgroundColor: C.amberBg,
+                    side: BorderSide.none,
+                    onPressed: () => chat.send(q),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
           color: Colors.white,
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Expanded(

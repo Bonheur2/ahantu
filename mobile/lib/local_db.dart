@@ -10,10 +10,14 @@ class LocalDb {
 
   Future<Database> get db async => _db ??= await openDatabase(
         p.join(await getDatabasesPath(), 'ahantu.db'),
-        version: 3,
+        version: 4,
         onUpgrade: (d, from, _) async {
           if (from < 2) await _createPlans(d);
-          if (from < 3) await d.execute('alter table plans add column server_id integer');
+          if (from < 3) {
+            final cols = (await d.rawQuery('pragma table_info(plans)')).map((r) => r['name']).toList();
+            if (!cols.contains('server_id')) await d.execute('alter table plans add column server_id integer');
+          }
+          if (from < 4) await _v4(d);
         },
         onCreate: (d, _) async {
           await _createPlans(d);
@@ -32,6 +36,7 @@ class LocalDb {
               body text not null default '',
               updated_at integer not null
             )''');
+          await _v4(d);
         },
       );
 
@@ -44,8 +49,52 @@ class LocalDb {
       time_min integer,
       remind integer not null default 0,
       created_at integer not null,
-      server_id integer
+      server_id integer,
+      repeat_id integer
     )''');
+
+  static Future<void> _v4(Database d) async {
+    final cols = (await d.rawQuery('pragma table_info(plans)')).map((r) => r['name']).toList();
+    if (!cols.contains('repeat_id')) await d.execute('alter table plans add column repeat_id integer');
+    await d.execute('''
+      create table if not exists repeats (
+        id integer primary key autoincrement,
+        title text not null,
+        time_min integer,
+        remind integer not null default 0,
+        weekdays integer not null,
+        gen_until text not null
+      )''');
+    await d.execute("alter table notes add column color integer not null default 0");
+    await d.execute("alter table notes add column pinned integer not null default 0");
+    await d.execute("alter table notes add column kind text not null default 'text'");
+  }
+
+  // ---- repeating tasks ----
+  Future<List<Map<String, Object?>>> repeats() async => (await db).query('repeats');
+
+  Future<int> addRepeat(String title, int? timeMin, bool remind, int weekdays, String genUntil) async =>
+      (await db).insert('repeats', {'title': title, 'time_min': timeMin, 'remind': remind ? 1 : 0, 'weekdays': weekdays, 'gen_until': genUntil});
+
+  Future<void> setRepeatGen(int id, String genUntil) async =>
+      (await db).update('repeats', {'gen_until': genUntil}, where: 'id = ?', whereArgs: [id]);
+
+  Future<int> addRepeatPlan(int repeatId, String date, String title, int? timeMin, bool remind) async => (await db).insert('plans', {
+        'date': date,
+        'title': title,
+        'time_min': timeMin,
+        'remind': remind ? 1 : 0,
+        'repeat_id': repeatId,
+        'created_at': DateTime.now().millisecondsSinceEpoch,
+      });
+
+  Future<List<int>> deleteRepeat(int repeatId, String fromDate) async {
+    final d = await db;
+    final ids = (await d.query('plans', columns: ['id'], where: 'repeat_id = ? and date >= ?', whereArgs: [repeatId, fromDate])).map((r) => r['id'] as int).toList();
+    await d.delete('plans', where: 'repeat_id = ? and date >= ?', whereArgs: [repeatId, fromDate]);
+    await d.delete('repeats', where: 'id = ?', whereArgs: [repeatId]);
+    return ids;
+  }
 
   // ---- daily plan / calendar / reminders ----
   Future<List<Map<String, Object?>>> plans() async =>
@@ -116,11 +165,11 @@ class LocalDb {
 
   // ---- notes ----
   Future<List<Map<String, Object?>>> notes() async =>
-      (await db).query('notes', orderBy: 'updated_at desc');
+      (await db).query('notes', orderBy: 'pinned desc, updated_at desc');
 
-  Future<int> saveNote(int? id, String title, String body) async {
+  Future<int> saveNote(int? id, String title, String body, {int color = 0, bool pinned = false, String kind = 'text'}) async {
     final d = await db;
-    final row = {'title': title, 'body': body, 'updated_at': DateTime.now().millisecondsSinceEpoch};
+    final row = {'title': title, 'body': body, 'color': color, 'pinned': pinned ? 1 : 0, 'kind': kind, 'updated_at': DateTime.now().millisecondsSinceEpoch};
     if (id == null) return d.insert('notes', row);
     await d.update('notes', row, where: 'id = ?', whereArgs: [id]);
     return id;

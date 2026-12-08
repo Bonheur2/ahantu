@@ -35,18 +35,18 @@ export default function DeviceChat({ deviceId, disabled }) {
 
   useEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight }); }, [messages]);
 
-  async function send(e) {
-    e.preventDefault();
-    const body = text.trim();
+  async function send(e, quick) {
+    e?.preventDefault();
+    const body = (quick ?? text).trim();
     if (!body) return;
-    setText("");
+    if (quick == null) setText("");
     setErr(null);
     const res = await fetch(`/api/devices/${deviceId}/messages`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ body }),
     });
-    if (!res.ok) { setErr("Message not sent."); setText(body); return; }
+    if (!res.ok) { setErr("Message not sent."); if (quick == null) setText(body); return; }
     poll();
   }
 
@@ -65,6 +65,11 @@ export default function DeviceChat({ deviceId, disabled }) {
             <small suppressHydrationWarning>{new Date(m.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</small>
           </div>
           </Fragment>
+        ))}
+      </div>
+      <div className="quick-row">
+        {["OK", "Call me", "Where are you?", "Well done!", "Please reply"].map(q => (
+          <button key={q} type="button" disabled={disabled} onClick={() => send(null, q)}>{q}</button>
         ))}
       </div>
       <form className="chat-form" onSubmit={send}>
