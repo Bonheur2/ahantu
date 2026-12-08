@@ -1,6 +1,8 @@
 "use client";
-import { ImagePlus, MessageCircle, Send } from "lucide-react";
+import { ImagePlus, MessageCircle, Send, Smile } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+
+const EMOJIS = ["😀","😂","😊","😍","🥰","😎","🤔","😢","😭","😡","👍","👎","🙏","👏","🙌","💪","❤️","🔥","🎉","✅","❌","⚠️","📍","🚗","🏠","🏫","⏰","📞","👋","🤝","😴","🍽️"];
 
 function dayLabel(iso) {
   const d = new Date(iso);
@@ -16,6 +18,8 @@ export default function DeviceChat({ deviceId, disabled }) {
   const fileRef = useRef(null);
   const lastId = useRef(0);
   const box = useRef(null);
+  const inputRef = useRef(null);
+  const [picker, setPicker] = useState(false);
 
   const poll = useCallback(async () => {
     try {
@@ -68,6 +72,17 @@ export default function DeviceChat({ deviceId, disabled }) {
     }
   }
 
+  function addEmoji(em) {
+    const el = inputRef.current;
+    const start = el?.selectionStart ?? text.length;
+    const end = el?.selectionEnd ?? text.length;
+    setText(t => (t.slice(0, start) + em + t.slice(end)).slice(0, 2000));
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(start + em.length, start + em.length);
+    });
+  }
+
   async function send(e, quick) {
     e?.preventDefault();
     const body = (quick ?? text).trim();
@@ -106,10 +121,16 @@ export default function DeviceChat({ deviceId, disabled }) {
           <button key={q} type="button" disabled={disabled} onClick={() => send(null, q)}>{q}</button>
         ))}
       </div>
+      {picker && (
+        <div className="emoji-panel" role="listbox" aria-label="Emoji">
+          {EMOJIS.map(em => <button key={em} type="button" onClick={() => addEmoji(em)}>{em}</button>)}
+        </div>
+      )}
       <form className="chat-form" onSubmit={send}>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => { sendPhoto(e.target.files?.[0]); e.target.value = ""; }} />
         <button type="button" className="btn" disabled={disabled || uploading} onClick={() => fileRef.current?.click()} aria-label="Send a photo"><ImagePlus size={15} /></button>
-        <input className="s-input" value={text} maxLength={2000} disabled={disabled} placeholder="Type a message" onChange={e => setText(e.target.value)} />
+        <button type="button" className={"btn" + (picker ? " on" : "")} disabled={disabled} onClick={() => setPicker(p => !p)} aria-label="Emoji" aria-expanded={picker}><Smile size={15} /></button>
+        <input ref={inputRef} className="s-input" value={text} maxLength={2000} disabled={disabled} placeholder="Type a message" onChange={e => setText(e.target.value)} />
         <button className="btn primary" disabled={disabled || !text.trim()}><Send size={15} /></button>
       </form>
       {err && <p style={{ color: "#d92d3f", fontSize: 13, padding: "0 22px 14px" }}>{err}</p>}
