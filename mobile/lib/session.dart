@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
 import 'chat.dart';
+import 'plan.dart';
 import 'config.dart';
 import 'tracker.dart';
 
@@ -24,10 +25,13 @@ class AppSession extends ChangeNotifier {
   AppSession() {
     tracker = Tracker(this);
     chat = ChatController(this);
+    plans = PlanController();
   }
 
   late final Tracker tracker;
   late final ChatController chat;
+  late final PlanController plans;
+  String profileName = '';
 
   bool loaded = false;
   String baseUrl = kDefaultBaseUrl;
@@ -45,12 +49,21 @@ class AppSession extends ChangeNotifier {
     deviceToken = p.getString('deviceToken');
     deviceName = p.getString('deviceName');
     trackingEnabled = p.getBool('tracking') ?? true;
+    profileName = p.getString('profileName') ?? '';
     loaded = true;
     notifyListeners();
+    unawaited(plans.load().then((_) => plans.rescheduleAll()));
 
     // Resume after an app restart, without surprising the user with permission prompts.
     if (paired) unawaited(chat.start());
     if (paired && trackingEnabled) unawaited(tracker.start(prompt: false));
+  }
+
+  Future<void> setProfileName(String v) async {
+    profileName = v.trim();
+    final p = await SharedPreferences.getInstance();
+    await p.setString('profileName', profileName);
+    notifyListeners();
   }
 
   Future<void> _save() async {

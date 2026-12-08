@@ -10,8 +10,12 @@ class LocalDb {
 
   Future<Database> get db async => _db ??= await openDatabase(
         p.join(await getDatabasesPath(), 'ahantu.db'),
-        version: 1,
+        version: 2,
+        onUpgrade: (d, from, _) async {
+          if (from < 2) await _createPlans(d);
+        },
         onCreate: (d, _) async {
+          await _createPlans(d);
           await d.execute('''
             create table messages (
               id integer primary key autoincrement,
@@ -29,6 +33,37 @@ class LocalDb {
             )''');
         },
       );
+
+  static Future<void> _createPlans(Database d) => d.execute('''
+    create table if not exists plans (
+      id integer primary key autoincrement,
+      date text not null,
+      title text not null,
+      done integer not null default 0,
+      time_min integer,
+      remind integer not null default 0,
+      created_at integer not null
+    )''');
+
+  // ---- daily plan / calendar / reminders ----
+  Future<List<Map<String, Object?>>> plans() async =>
+      (await db).query('plans', orderBy: 'date, coalesce(time_min, 99999), id');
+
+  Future<int> addPlan(String date, String title, int? timeMin, bool remind) async => (await db).insert('plans', {
+        'date': date,
+        'title': title,
+        'time_min': timeMin,
+        'remind': remind ? 1 : 0,
+        'created_at': DateTime.now().millisecondsSinceEpoch,
+      });
+
+  Future<void> setPlanDone(int id, bool done) async =>
+      (await db).update('plans', {'done': done ? 1 : 0}, where: 'id = ?', whereArgs: [id]);
+
+  Future<void> movePlan(int id, String date) async =>
+      (await db).update('plans', {'date': date, 'done': 0}, where: 'id = ?', whereArgs: [id]);
+
+  Future<void> deletePlan(int id) async => (await db).delete('plans', where: 'id = ?', whereArgs: [id]);
 
   // ---- chat ----
   Future<List<Map<String, Object?>>> messages() async =>

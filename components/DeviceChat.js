@@ -1,6 +1,12 @@
 "use client";
 import { MessageCircle, Send } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+
+function dayLabel(iso) {
+  const d = new Date(iso);
+  const diff = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86400000);
+  return diff === 0 ? "Today" : diff === 1 ? "Yesterday" : d.toLocaleDateString();
+}
 
 export default function DeviceChat({ deviceId, disabled }) {
   const [messages, setMessages] = useState([]);
@@ -49,11 +55,16 @@ export default function DeviceChat({ deviceId, disabled }) {
       <div className="s-head"><div className="s-icon"><MessageCircle size={20} /></div><div><h2>Chat</h2><p>{disabled ? "Pair the phone to chat." : "Messages show up in the phone's Chat tab."}</p></div></div>
       <div className="chat-box" ref={box}>
         {messages.length === 0 && <p className="empty">No messages yet.</p>}
-        {messages.map(m => (
-          <div key={m.id} className={"chat-msg " + (m.sender === "admin" ? "me" : "them")}>
+        {messages.map((m, i) => (
+          <Fragment key={m.id}>
+          {(i === 0 || new Date(messages[i - 1].at).toDateString() !== new Date(m.at).toDateString()) && (
+            <span className="chat-day" suppressHydrationWarning>{dayLabel(m.at)}</span>
+          )}
+          <div className={"chat-msg " + (m.sender === "admin" ? "me" : "them")}>
             {m.body}
             <small suppressHydrationWarning>{new Date(m.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</small>
           </div>
+          </Fragment>
         ))}
       </div>
       <form className="chat-form" onSubmit={send}>
